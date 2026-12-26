@@ -513,17 +513,68 @@ self.addEventListener('fetch', e => {
 
 <script>
 const GENRES = ['Romance','Contemporary','Fantasy','Thriller','Paranormal','Dark Romance','Paranormal Romance','Urban Fantasy','Mafia','Adventure','Suspense','Dark Fantasy','Mystery','Drama','Self Help','Erotic','Crime','New Adult','Science Fiction','Young Adult','Horror','Billionaire'];
-const TROPES = ['Enemies To Lovers','Forbidden Love','Second Chance Romance','Love Triangle','Dark Romance','Small Town','Revenge','Coming Of Age','Friends To Lovers','Alpha Male','Supernatural Powers','Opposites Attract','Workplace Romance','Arranged Marriage','Magic','Fake Relationship','Billionaire','Chosen One','Forced Proximity','Quest','Dark Past'];
+const TROPES = ['Enemies To Lovers','Forbidden Love','Second Chance Romance','Love Triangle','Dark Romance','Small Town','Revenge','Coming Of Age','Friends To Lovers','Alpha Male','Supernatural Powers','Opposites Attract','Workplace Romance','Arranged Marriage','Magic','Fake Relationship','Billionaire','Chosen One','Forced Proximity','Quest','Dark Past',
+  'Possessive & Obsessive','Captive','Anti-Hero','Touch Her & Die','Found Family','Age Gap','Secret Identity','Slow Burn','He Falls First','Debt & Blackmail','Psycho & Serial Killer','Cults & Secret Societies','Masks','Vigilante & Assassin','Fated Mates','Virgin','Stockholm Syndrome','Reverse Harem','Grumpy x Sunshine','Dark Academia','Single Parent','Insta-Love'];
+// The Tropes column is free text from several sources, so one idea arrives in
+// several wordings ("Second Chance", "Second Chances", "Second Chance Romance").
+// A chip listed here matches any of its wordings; any other chip matches its
+// own name. Each wording must start a word, so "Cult" skips "difficult"; one
+// ending in ! must also end one (a plural s allowed), so "psycho!" skips
+// "psychological".
+const TROPE_TERMS = {
+  'Forbidden Love': ['forbidden'],
+  'Second Chance Romance': ['second chance'],
+  'Workplace Romance': ['workplace', 'office romance', 'boss & employee', 'boss employee'],
+  'Arranged Marriage': ['arranged marriage', 'forced marriage', 'marriage of convenience'],
+  'Fake Relationship': ['fake relationship', 'fake dating', 'fake engagement', 'fake marriage'],
+  'Possessive & Obsessive': ['possessive', 'obsessive', 'obsession'],
+  'Captive': ['captive', 'captor'],
+  'Anti-Hero': ['anti hero', 'antihero'],
+  'Touch Her & Die': ['touch her', 'touch him'],
+  'Debt & Blackmail': ['debt', 'blackmail'],
+  'Psycho & Serial Killer': ['psycho!', 'serial killer'],
+  'Cults & Secret Societies': ['cult!', 'secret societ'],
+  'Masks': ['mask'],
+  'Vigilante & Assassin': ['vigilante', 'assassin'],
+  'Fated Mates': ['fated mate', 'mate bond', 'true mate', 'rejected mate'],
+  'Reverse Harem': ['reverse harem', 'why choose'],
+  'Grumpy x Sunshine': ['grumpy'],
+  'Single Parent': ['single parent', 'single dad', 'single mom', 'single father', 'single mother'],
+  'Insta-Love': ['insta love', 'instalove']
+};
+function normTrope(s) { return (s || '').toLowerCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' '); }
+const TROPE_RX = {};
+TROPES.forEach(label => {
+  const terms = (TROPE_TERMS[label] || [label]).map(x => {
+    const whole = x.endsWith('!');
+    const rx = normTrope(whole ? x.slice(0, -1) : x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return whole ? rx + 's?(?![a-z0-9])' : rx;
+  });
+  TROPE_RX[label] = new RegExp('(^|[^a-z0-9])(' + terms.join('|') + ')');
+});
 const SPICE = [
-  ['Power dynamic', ['Dom/sub','Soft Dom','Service Dom','Brat Taming','Power Exchange','Switch Dynamic','Master/Servant','Sadism/Masochism']],
-  ['Praise & humiliation', ['Praise Kink','Degradation','Humiliation','Begging','Orgasm Denial','Edging','Overstimulation']],
-  ['Physical & sensation', ['Bondage/Restraint','Impact Play','Breath Play','Marking/Biting','Hair Pulling','Knife Play','Blood Play','Temperature Play','Sensory Deprivation','Toys']],
-  ['Consent & pursuit', ['Dubcon','Noncon','Coercion','Primal Play','Captivity','Somnophilia']],
-  ['Relational', ['Reverse Harem','Menage','Sharing','Voyeurism','Exhibitionism','Cuckolding']],
+  ['Power dynamic', ['Dom/sub','Soft Dom','Service Dom','Brat Taming','Power Exchange','Switch Dynamic','Master/Servant','Sadism/Masochism','Daddy Kink','Pet Play']],
+  ['Praise & humiliation', ['Praise Kink','Degradation','Humiliation','Begging','Orgasm Denial','Edging','Overstimulation','Spitting']],
+  ['Physical & sensation', ['Bondage/Restraint','Impact Play','Breath Play','Marking/Biting','Hair Pulling','Knife Play','Blood Play','Temperature Play','Sensory Deprivation','Toys','Pain Kink','Water Sports']],
+  ['Consent & pursuit', ['Dubcon','Noncon','Coercion','Primal Play','Captivity','Somnophilia','CNC','Fear Play']],
+  ['Relational', ['Reverse Harem','Menage','Sharing','Voyeurism','Exhibitionism','Cuckolding','Sex Club','DVP & TVP']],
   ['Possession & obsession', ['Possessiveness','Obsession','Stalking','Ownership/Collaring','Jealousy','Touch Starved','Codependency']],
   ['Fantasy & paranormal', ['Knotting','Size Difference','Monster Romance','Tentacles','Heat/Rut Cycle','Mating Bond','Shifter Claiming','Blood Drinking','Breeding Kink','Omegaverse']],
-  ['Situational', ['Public Sex','Mirror Scene','Shower/Bath Scene','Roleplay','Uniform/Costume','Aftercare','First Time','Age Gap Dynamic','Teacher/Student','Caretaking']]
+  ['Situational', ['Public Sex','Mirror Scene','Shower/Bath Scene','Roleplay','Uniform/Costume','Aftercare','First Time','Age Gap Dynamic','Teacher/Student','Caretaking','Medical Play','Cockwarming']]
 ];
+// Kink names Dark Romance Reads uses for a tag above under another spelling.
+// books.py rewrites these on its next run (_SPICE_RENAMES); until then a
+// spreadsheet straight from an import still lines up with the chips.
+const SPICE_ALIAS = {
+  'power dynamics': 'power exchange',
+  'bdsm': 'dom/sub',
+  'bondage': 'bondage/restraint',
+  'breeding': 'breeding kink',
+  'gun & knife play': 'knife play',
+  'marking': 'marking/biting',
+  'tentacle play': 'tentacles',
+  'orgasm control': 'orgasm denial'
+};
 
 const QUOTES = {
   penguin: ["I found your next read!","Waddling straight to this one!","Picked with penguin precision!","This one gets my flipper of approval!","Slide right into this book!"],
@@ -597,7 +648,8 @@ function buildChips() {
 // rather than by substring the way genre and tropes do — otherwise "Praise"
 // would also answer for "Praise Kink" and "Age Gap Dynamic" for "Age Gap".
 function spiceSet(b) {
-  return new Set((b.spice || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean));
+  return new Set((b.spice || '').split(/[,;|]/).map(x => x.trim().toLowerCase()).filter(Boolean)
+    .map(x => SPICE_ALIAS[x] || x));
 }
 
 function toggle(btn, set, val) {
@@ -651,7 +703,7 @@ function getFiltered() {
   const ownOnly = document.getElementById('ownF').checked;
   return BOOKS.filter(b => {
     const g = (b.genre||'').toLowerCase();
-    const t = (b.tropes||'').toLowerCase();
+    const t = normTrope(b.tropes);
     if (selG.size) {
       const fn = genreMode === 'and'
         ? [...selG].every(x => g.includes(x.toLowerCase()))
@@ -680,8 +732,8 @@ function getFiltered() {
     }
     if (selT.size) {
       const fn = tropeMode === 'and'
-        ? [...selT].every(x => t.includes(x.toLowerCase()))
-        : [...selT].some(x => t.includes(x.toLowerCase()));
+        ? [...selT].every(x => TROPE_RX[x].test(t))
+        : [...selT].some(x => TROPE_RX[x].test(t));
       if (!fn) return false;
     }
     if (selS.size) {
